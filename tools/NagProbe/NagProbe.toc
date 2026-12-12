@@ -1,0 +1,6 @@
+## Interface: 16001
+## Title: NagProbe
+## Notes: Diagnostic for the Nag rotation helper: dumps spell IDs, talents, weapon type and which combat APIs return secret values.
+## SavedVariables: NagProbeDB
+
+NagProbe.lua
