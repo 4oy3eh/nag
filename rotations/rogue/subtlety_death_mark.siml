@@ -1,0 +1,190 @@
+siml 1
+spec rogue
+
+var ${Use Backstab} = false
+var ${Start In Stealth} = false
+var ${Use Ambush Opener} = false
+var ${Use Expose Armor} = false
+var ${Use Vanish for Damage} = true
+var ${Use Ambush with Ghostly} = false
+var ${Use Ambush when Vanishing} = false and talent_is_known(improved_ambush)
+var ${Prio Slice and Dice} = false
+var ${Current Points less than 5} = current_combo_points < 5
+var ${SnD Fall Imminent} = aura(slice_and_dice).remaining_time <= 2s and $prio_slice_and_dice
+var ${Current Points is 0} = current_combo_points == 0
+var ${Above SnD Point Threshold} = current_combo_points >= 1 or $prio_slice_and_dice
+var ${At or Below SnD Clipping Threshold} = aura(slice_and_dice).remaining_time <= 0s
+var ${In Danger of Energy Capping} = current_energy >= 75
+var ${Fight About to End} = remaining_time <= 6s
+var ${Expose - Low Duration} =
+    $use_expose_armor
+    and (not target.aura(expose_armor).is_active or target.aura(expose_armor).remaining_time <= 16s)
+var ${Expose - Should Cast Check} = current_combo_points == 5 and $expose_low_duration
+var ${Expose - Prevent Other Finishers} = $use_expose_armor and $expose_low_duration
+var ${Gnome Eureka - Active or Not Ready} =
+    not spell(eureka).is_known
+    or aura(eureka).is_active(include_reaction_time=true)
+    or not spell(eureka).is_ready
+    or spell(eureka).is_ready and spell(adrenaline_rush).time_to_ready <= spell(eureka).full_cooldown
+var ${Gnome Eureka - Should Cast} =
+    spell(eureka).is_known
+    and spell(eureka).is_ready
+    and (not spell(adrenaline_rush).is_known or aura(adrenaline_rush).is_active(include_reaction_time=true) or spell(adrenaline_rush).time_to_ready > spell(eureka).full_cooldown or remaining_time < spell(adrenaline_rush).time_to_ready)
+var ${Boot Knife Known} =
+    talent_is_known(`{"spellId":1329286,"rank":5}`)
+    or talent_is_known(`{"spellId":1329286,"rank":4}`)
+    or talent_is_known(`{"spellId":1329286,"rank":3}`)
+    or talent_is_known(`{"spellId":1329286,"rank":2}`)
+    or talent_is_known(boot_knife)
+var ${Dirty Deeds Known} = talent_is_known(`{"spellId":14082,"rank":2}`)
+var ${Ghostly - Use for Ambush} =
+    dot(garrote).remaining_time >= spell(ghostly_strike).time_to_ready
+    and current_energy >= spell(ambush).current_cost
+    and not $use_ambush_opener
+    and $use_vanish_for_damage
+    and current_combo_points <= 3
+    and not $snd_fall_imminent
+    and current_time >= 1s
+var ${Hemo+Ghostly - Check for Timers} =
+    dot(garrote).remaining_time >= 6s
+    and (dot(garrote).remaining_time > 4s and dot(garrote).remaining_time < 21s or not $use_ambush_with_ghostly)
+var ${Vanish - Garrote} =
+    not dot(garrote).is_active
+    and current_energy >= spell(garrote).current_cost
+    and $use_vanish_for_damage
+    and not $use_ambush_when_vanishing
+    and $current_points_less_than_5
+    and current_time >= 1s
+var ${Vanish - Ambush} =
+    dot(garrote).remaining_time >= spell(ghostly_strike).time_to_ready
+    and current_energy >= spell(ambush).current_cost
+    and $use_vanish_for_damage
+    and $use_ambush_when_vanishing
+    and current_combo_points <= 3
+    and current_time >= 1s
+var ${Vanish - Ghostly Missed} =
+    talent_is_known(ghostly_strike)
+    and not dot(garrote).is_active
+    and not spell(ghostly_strike).is_ready
+    and not aura(ghostly_strike_1329326).is_active(include_reaction_time=true)
+
+prepull:
+  -3 cast blade_flurry
+  -2s cast premeditation
+  -1s cast stealth if $start_in_stealth
+
+priority:
+  group "Maintain Expose" if $use_expose_armor
+  cast ambush
+      if ($start_in_stealth and $use_ambush_opener and current_time == 0s or $use_vanish_for_damage and $use_ambush_when_vanishing and (not talent_is_known(ghostly_strike) or dot(garrote).remaining_time > 7s))
+      and $current_points_less_than_5
+  cast garrote
+      if (not $use_ambush_opener or $use_vanish_for_damage and not $use_ambush_when_vanishing)
+      and $current_points_less_than_5
+      and not dot(garrote).is_active
+  cast vanish if $vanish_garrote or $vanish_ambush or $vanish_ghostly_missed
+  cast preparation
+      if (not spell(ghostly_strike).is_ready or not talent_is_known(ghostly_strike))
+      and (not spell(premeditation).is_ready or not talent_is_known(premeditation))
+      and (not spell(cold_blood).is_ready or not talent_is_known(cold_blood))
+      and (not spell(blade_flurry).is_ready or not talent_is_known(blade_flurry))
+      and current_energy <= 75
+      and not spell(shank).is_ready
+      and (not talent_is_known(death_mark_1316709) or dot(rupture).is_active)
+  cast blood_fury if not spell(blade_flurry).is_known or aura(blade_flurry).is_active
+  strict_sequence(cast blood_fury, cast blade_flurry)
+      if spell(blade_flurry).is_ready
+      and spell(blood_fury).is_known
+  autocast_other_cooldowns
+      if aura(slice_and_dice).is_active(include_reaction_time=true)
+      or dot(death_mark).is_active
+  group "Energy Pooling Checks"
+  cast shank
+      if $boot_knife_known and current_combo_points <= 3 and current_energy <= 80
+      or not $boot_knife_known and current_energy <= 80
+  cast adrenaline_rush
+      if current_energy <= 50
+      and aura(slice_and_dice).is_active(include_reaction_time=true)
+      and not spell(elunes_light).is_known
+      and not spell(blood_fury).is_known
+  strict_sequence(cast blood_fury, cast adrenaline_rush)
+      if spell(adrenaline_rush).is_ready
+      and (spell(blood_fury).is_known and spell(blood_fury).is_ready)
+      and (spell(elunes_light).is_known and spell(elunes_light).is_ready)
+      and aura(slice_and_dice).is_active(include_reaction_time=true)
+  strict_sequence(cast elunes_light, cast adrenaline_rush)
+      if spell(adrenaline_rush).is_ready
+      and spell(elunes_light).is_ready
+      and aura(slice_and_dice).is_active(include_reaction_time=true)
+  cast elunes_light if spell(adrenaline_rush).time_to_ready >= 1.9m
+  cast eureka if $gnome_eureka_should_cast
+  cast other.offensive_potion
+      if not spell(blade_flurry).is_known
+      or aura(blade_flurry).is_active(include_reaction_time=true)
+  cast item.thistle_tea
+      if (current_energy <= 15 and not talent_is_known(death_mark_1316709) or spell(eureka).is_known and current_energy <= 25 and current_energy <= 25 or current_energy <= 25 and talent_is_known(death_mark_1316709) and dot(garrote).remaining_time <= 5s and dot(rupture).remaining_time <= 5s or remaining_time <= 20s and current_energy <= 25)
+      and (aura(eureka).is_active(include_reaction_time=true) or current_combo_points < 5 or $expose_low_duration or talent_is_known(death_mark_1316709) or remaining_time <= 20s)
+  cast premeditation if current_combo_points <= 3
+  cast death_mark if and(current_combo_points >= 4)
+  cast rupture
+      if (talent_is_known(blood_splatter) or talent_is_known(hemorrhage))
+      and (current_combo_points >= 4 or not talent_is_known(death_mark_1316709) and current_combo_points >= 3)
+      and not dot(rupture).is_active
+      and not $fight_about_to_end
+      and not $expose_prevent_other_finishers
+      and not talent_is_known(flawless_execution)
+  cast slice_and_dice
+      if $at_or_below_snd_clipping_threshold
+      and $above_snd_point_threshold
+      and not $fight_about_to_end
+      and not $expose_prevent_other_finishers
+      and talent_is_known(improved_slice_and_dice)
+  cast cold_blood
+      if (current_combo_points == 5 or talent_is_known(mutilate_399956) and current_combo_points >= 4)
+      and not $snd_fall_imminent
+      and current_energy >= spell(eviscerate).current_cost
+      and not $expose_prevent_other_finishers
+      and not aura(elunes_light).is_active(include_reaction_time=true)
+  cast eviscerate
+      if (current_combo_points >= 5 or current_combo_points >= 4 and $use_backstab or current_combo_points >= 3 and (spell(mutilate).is_known or $fight_about_to_end) or aura(cold_blood).is_active(include_reaction_time=true))
+      and not $expose_prevent_other_finishers
+      and (not talent_is_known(death_mark_1316709) or talent_is_known(flawless_execution))
+      and (not talent_is_known(serrated_blades) or dot(rupture).remaining_time >= 3s or talent_is_known(flawless_execution))
+      and not $snd_fall_imminent
+  cast ghostly_strike
+      if $current_points_less_than_5
+      and (not front_of_target or $dirty_deeds_known)
+      and (dot(garrote).remaining_time <= 4s or dot(garrote).remaining_time >= 21s and target.aura(hemorrhage).remaining_time >= 2s and $use_ambush_with_ghostly)
+  cast hemorrhage
+      if $use_backstab
+      and not target.aura(hemorrhage).is_active(include_reaction_time=true)
+      and $current_points_less_than_5
+  cast backstab
+      if not aura(ghostly_strike_1329326).is_active(include_reaction_time=true)
+      and $use_backstab
+      and $current_points_less_than_5
+      and (not $snd_fall_imminent or current_energy > spell(slice_and_dice).current_cost + spell(backstab).current_cost and not $snd_fall_imminent or not $above_snd_point_threshold or $in_danger_of_energy_capping or $expose_low_duration)
+      and $gnome_eureka_active_or_not_ready
+  cast mutilate
+      if $current_points_less_than_5
+      and (not $snd_fall_imminent or current_energy > spell(slice_and_dice).current_cost + spell(mutilate).current_cost and not $snd_fall_imminent or not $above_snd_point_threshold or $in_danger_of_energy_capping or $expose_low_duration)
+      and $gnome_eureka_active_or_not_ready
+  cast hemorrhage
+      if not $use_backstab
+      and ($current_points_less_than_5 or $in_danger_of_energy_capping)
+      and (not $snd_fall_imminent or current_energy > spell(slice_and_dice).current_cost + spell(hemorrhage).current_cost and not $snd_fall_imminent or not $above_snd_point_threshold or $in_danger_of_energy_capping or $expose_low_duration)
+      and $gnome_eureka_active_or_not_ready
+      and ($hemo_ghostly_check_for_timers or not talent_is_known(ghostly_strike) or $in_danger_of_energy_capping)
+  cast sinister_strike
+      if not spell(mutilate).is_known
+      and not spell(hemorrhage).is_known
+      and not $use_backstab
+      and $current_points_less_than_5
+      and (not $snd_fall_imminent or current_energy > spell(slice_and_dice).current_cost + spell(sinister_strike).current_cost and not $snd_fall_imminent or not $above_snd_point_threshold or $in_danger_of_energy_capping or $expose_low_duration)
+      and $gnome_eureka_active_or_not_ready
+
+group "Maintain Expose":
+  cast expose_armor if $expose_should_cast_check
+
+group "Energy Pooling Checks":
+  strict_sequence(wait until current_energy >= 90) if $gnome_eureka_should_cast
