@@ -2,6 +2,7 @@
 //! for the WoW Forever client.
 //!
 //! Stages are described in `docs/PLAN.md`. So far: [`siml`] parses rotation
-//! exports.
+//! exports and [`explain`] renders them as readable text.
 
+pub mod explain;
 pub mod siml;
