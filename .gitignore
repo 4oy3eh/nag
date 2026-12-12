@@ -1,0 +1,21 @@
+# Rust build output and the built addon
+/target/
+/dist/
+
+# Third-party reference material kept locally only (not ours to publish)
+/reference/
+
+# Game saved variables contain the account name
+SavedVariables/
+*.bak
+
+# Editors and OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
+# Claude Code local files
+.claude/settings.local.json
+.claude/HANDOFF.md
+.claude/scheduled_tasks.lock
