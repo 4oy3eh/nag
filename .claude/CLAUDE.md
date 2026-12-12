@@ -1,7 +1,9 @@
 # Nag — Project Context
 
-A "next action" rotation helper for the WoW Forever rogue. A Rust tool turns
-WoWSims SIML rotation exports into Lua, and builds a standalone addon (`dist/Nag`).
+A "next action" rotation helper for WoW Forever: the rogue first, every class later. A Rust
+tool turns WoWSims SIML rotation exports into Lua, and builds a standalone addon (`dist/Nag`).
+Keep class-specific parts (resource model, spell data, duration rules) out of the shared
+engine, parser, generator and display.
 The full plan and the status of each stage live in `docs/PLAN.md` — read it before
 starting a stage. The plan is written in Russian; code, comments and other docs are English.
 

@@ -1,8 +1,8 @@
 # Nag
 
-A "next action" helper for the rogue in **World of Warcraft: Forever**. Nag shows which
-ability to press next, following a rotation exported from [WoWSims](https://github.com/wowsims)
-as SIML text.
+A "next action" helper for **World of Warcraft: Forever**. Nag shows which ability to press
+next, following a rotation exported from [WoWSims](https://github.com/wowsims) as SIML text.
+It starts with the rogue; other classes follow.
 
 > Status: early development. The plan and the stage status are in [docs/PLAN.md](docs/PLAN.md)
 > (in Russian). Nothing to install yet.
@@ -34,6 +34,10 @@ mise install            # rust, stylua, selene, hk, pkl
 hk install --mise       # git hooks
 mise run check          # formatting, clippy, selene, tests
 ```
+
+## License
+
+[MIT](LICENSE).
 
 ## Credits
 

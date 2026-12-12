@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-13 — repo: MIT license, scope widened to every class
+- `LICENSE` (MIT), `license` in `Cargo.toml`, README section.
+- Plan and project context: the rogue first, every class later; class-specific parts stay
+  out of the shared engine (new stage 9 in `docs/PLAN.md`).
+- `.gitattributes` keeps LF line endings in the working tree.
+
 ## 2026-12-13 — harness: stage 0 of docs/PLAN.md
 - Pinned toolchain in `mise.toml` (Rust 1.100.1, stylua 2.6.0, selene 0.33.0, hk 2.16.0,
   pkl 0.33.1) with `fmt`, `lint`, `test`, `build` and `check` tasks; git hooks in `hk.pkl`.
