@@ -1,0 +1,15 @@
+[package]
+name = "nag"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+description = "Builds the Nag WoW Forever addon from WoWSims SIML rotation exports"
+publish = false
+
+[dependencies]
+
+[lints.rust]
+missing_docs = "warn"
+
+[lints.clippy]
+too_many_lines = "warn"

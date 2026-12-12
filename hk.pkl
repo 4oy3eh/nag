@@ -1,0 +1,43 @@
+amends "hk:/Config.pkl"
+
+// Git hooks. Install once per clone with `hk install --mise`, so the hooks
+// run the tools pinned in mise.toml.
+
+local linters = new Mapping<String, Step> {
+    ["rustfmt"] {
+        glob = List("**/*.rs")
+        check = "cargo fmt --check"
+        fix = "cargo fmt"
+    }
+    ["clippy"] {
+        glob = List("**/*.rs")
+        check = "cargo clippy --all-targets -- -D warnings"
+    }
+    ["stylua"] {
+        glob = List("**/*.lua")
+        check = "stylua --check {{files}}"
+        fix = "stylua {{files}}"
+    }
+    ["selene"] {
+        glob = List("**/*.lua")
+        check = "selene {{files}}"
+    }
+}
+
+hooks {
+    ["pre-commit"] {
+        fix = true
+        stash = "git"
+        steps = linters
+    }
+    ["check"] {
+        steps = linters
+    }
+    ["pre-push"] {
+        steps {
+            ["cargo-test"] {
+                check = "cargo test"
+            }
+        }
+    }
+}

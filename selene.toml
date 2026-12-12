@@ -1,0 +1,2 @@
+# selene lints the addon Lua. The WoW API globals live in wow.yml.
+std = "wow"
