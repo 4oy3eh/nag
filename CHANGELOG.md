@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-13 — siml: parser and `nag explain` (stage 1 of docs/PLAN.md)
+- `src/siml/`: parser for WoWSims SIML exports into a semantic syntax tree; every game-state
+  read is a typed `Query`, unknown constructs are errors with the SIML line number.
+- Validation: every `$variable` and `group "..."` reference must exist, no duplicate variables.
+- `src/explain.rs` + `nag explain <file>`: the rotation in plain words (options, variables,
+  prepull, priority, groups).
+- Tests: unit tests per module, `tests/siml_rogue.rs` on the real rogue export; mutations of
+  operator binding and line tracking were run to confirm the tests catch them.
+- `siml-format` skill: operator binding stated exactly; plan table gets a status column.
+
 ## 2026-12-13 — repo: MIT license, scope widened to every class
 - `LICENSE` (MIT), `license` in `Cargo.toml`, README section.
 - Plan and project context: the rogue first, every class later; class-specific parts stay
