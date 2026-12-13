@@ -56,7 +56,8 @@ FreeAuras read combo points in combat. Treat it as readable, guard it anyway.
 Game functions that can return secret values (`UnitPower`, `GetComboPoints`,
 `GetPowerRegen`, `UnitHealth`, `C_Spell.GetSpellCooldown`, `C_UnitAuras.*`, legacy
 `GetSpellCooldown` / `UnitAura` / `UnitBuff` / `UnitDebuff`, ...) may only be used in
-**boundary files**: Lua files with this line among their leading comment lines
+**boundary files**: Lua files with this line comment before their first line of code
+(not inside a `--[[ ]]` block)
 
 ```lua
 -- nag: game-api-boundary
@@ -66,14 +67,22 @@ Everything else calls the boundary files. Keep them small and guard every value
 there with `issecretvalue` before it leaves the file.
 
 - The lint (`src/lua_lint`) reports, outside boundary files, every call, plain
-  reference (`local f = UnitPower`), namespace alias (`local S = C_Spell`), and `_G`
-  access (`_G.UnitPower`, `_G["UnitPower"]`) of a listed function, plus parse errors.
+  reference (`local f = UnitPower`), alias use (`local S = C_Spell or {}`, `(C_Spell).X`)
+  and `_G` access (`_G.UnitPower`, `_G["UnitPower"]`) of a listed function, plus parse
+  errors.
+- It also reports the escape routes around the boundary: `getfenv` / `setfenv`; `_G`
+  used other than as `_G.Name` or `_G["Name"]` (passed, stored, called, computed key);
+  and a namespace that holds a listed function (`C_Spell`, `C_UnitAuras`) used as a
+  value instead of `Namespace.Field`. A truth test is fine:
+  `if C_Spell and C_Spell.IsSpellUsable then`.
 - The list is `SECRET_API_NAMES` in `src/lua_lint/secret_apis.rs`, derived from the
   `SecretReturns` / `SecretWhen*` / `SecretIn*` flags of the generated docs. Readable
   APIs such as `C_Spell.IsSpellUsable` and `C_Spell.GetSpellPowerCost` are not in it.
 - Run it: `cargo run -q -- lint <file-or-dir>...` (prints `path:line:col: message`,
-  exits non-zero on findings). `mise run lint` (part of `mise run check`) lints
-  `tools/`; the hk pre-commit hook lints changed `*.lua` files outside `tests/`.
+  exits non-zero on findings). `mise run lint` (part of `mise run check`) runs
+  `nag lint .`; the hk pre-commit hook lints changed `*.lua` files with the same skips.
+  Directory walks skip symbolic links, hidden directories, `target`, `reference`,
+  `tests`, `.git` and `.claude`; `dist/` is linted. Explicit file paths are always linted.
 - `tools/NagProbe/NagProbe.lua` is a boundary file: it reads raw values on purpose.
 
 ## Where to check
