@@ -55,7 +55,8 @@ group "Name":
 ## Expressions
 
 - Logic: `and`, `or`, `not`, parentheses. `and(x)` with one argument equals `x`.
-  Precedence: `not` > comparison > `and` > `or`.
+  Binding from loosest to tightest: `or`, `and`, `not`, comparison, `+`. So
+  `not a < b` is `not (a < b)` and `not a and b` is `(not a) and b`.
 - Comparisons: `==`, `<`, `<=`, `>`, `>=`. Arithmetic: `+` (seen in cost sums).
 - Literals: `true`, `false`, numbers, durations `2s`, `1.9m`, `0s`.
 - Player and fight values: `current_energy`, `current_combo_points`, `current_time`
