@@ -186,8 +186,8 @@ Nag/
 
 | # | Этап | Результат | Проверка | Статус |
 |---|---|---|---|---|
-| 0 | Харнес | git, mise, hk, `.claude/`, README, CHANGELOG | `mise run check` зелёный на пустом крейте | PR #1 |
-| 1 | Парсер SIML | AST + `nag explain` | тесты на `rotations/rogue/subtlety_death_mark.siml` | PR #2 (в работе) |
+| 0 | Харнес | git, mise, hk, `.claude/`, README, CHANGELOG | `mise run check` зелёный на пустом крейте | влит (#1) |
+| 1 | Парсер SIML | AST + `nag explain` | тесты на `rotations/rogue/subtlety_death_mark.siml` | #2, в `main` — #3 |
 | 2 | Lua-стенд | mlua, подставной API, `SECRET`, линтер сравнений | ломающие тесты падают |  |
 | 3 | Энергия и состояние | `Energy.lua`, `State.lua` | сценарии: реген, пороги, промахи, `/reload` |  |
 | 4 | Генератор ротации | `Rotation_SubtletyDeathMark.lua` | сценарии: состояние → ожидаемый скилл |  |
