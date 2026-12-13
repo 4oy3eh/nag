@@ -28,8 +28,11 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use full_moon::LuaVersion;
+use full_moon::tokenizer::{Lexer, LexerResult, TokenType};
+
 /// The comment line that makes a Lua file a game-API boundary file. It must
-/// stand on its own line among the comment lines at the top of the file.
+/// be a line comment of its own among the comments at the top of the file.
 pub const BOUNDARY_MARKER: &str = "-- nag: game-api-boundary";
 
 /// One lint finding: where it is and what is wrong.
@@ -89,18 +92,34 @@ impl std::error::Error for LintError {
     }
 }
 
-/// Returns true when `source` carries [`BOUNDARY_MARKER`] among its leading
-/// comment lines (blank lines and lines starting with `--`).
+/// Returns true when `source` carries [`BOUNDARY_MARKER`] as a line comment
+/// before the first token of code. Text inside a `--[[ ]]` block comment does
+/// not count.
 pub fn is_boundary_file(source: &str) -> bool {
-    source
-        .lines()
-        .map(|line| {
-            line.trim_matches(|character: char| {
-                character.is_whitespace() || character == '\u{feff}'
-            })
-        })
-        .take_while(|line| line.is_empty() || line.starts_with("--"))
-        .any(|line| line == BOUNDARY_MARKER)
+    let source = strip_byte_order_mark(source);
+    let tokens = match Lexer::new(source, LuaVersion::new()).collect() {
+        LexerResult::Ok(tokens) | LexerResult::Recovered(tokens, _) => tokens,
+        _ => return false,
+    };
+    let marker_text = &BOUNDARY_MARKER["--".len()..];
+    for token in tokens {
+        match token.token_type() {
+            TokenType::SingleLineComment { comment } if comment.trim_end() == marker_text => {
+                return true;
+            }
+            TokenType::SingleLineComment { .. }
+            | TokenType::MultiLineComment { .. }
+            | TokenType::Whitespace { .. }
+            | TokenType::Shebang { .. } => {}
+            _ => return false,
+        }
+    }
+    false
+}
+
+/// Returns `source` without a leading UTF-8 byte order mark.
+fn strip_byte_order_mark(source: &str) -> &str {
+    source.strip_prefix('\u{feff}').unwrap_or(source)
 }
 
 /// Lints one Lua source. `label` names it in the findings.
@@ -109,6 +128,7 @@ pub fn is_boundary_file(source: &str) -> bool {
 /// boundary file, and one finding per reference to a secret-capable API
 /// otherwise.
 pub fn lint_source(label: &str, source: &str) -> Vec<Finding> {
+    let source = strip_byte_order_mark(source);
     match full_moon::parse(source) {
         Err(errors) => errors
             .iter()
@@ -128,8 +148,8 @@ pub fn lint_source(label: &str, source: &str) -> Vec<Finding> {
 }
 
 /// Lints Lua files and directories. A directory is searched recursively for
-/// `*.lua` files; a file is linted whatever its extension. Findings are
-/// labelled with the file path.
+/// `*.lua` files; the walk skips symbolic links. A path given explicitly is
+/// linted whatever its extension. Findings are labelled with the file path.
 ///
 /// # Errors
 ///
@@ -151,35 +171,45 @@ pub fn lint_paths<P: AsRef<Path>>(paths: &[P]) -> Result<Vec<Finding>, LintError
     Ok(findings)
 }
 
-/// Adds `path` to `files` if it is a file, or every `*.lua` file below it,
-/// in sorted order, if it is a directory.
+/// Adds `path` to `files` if it is a file, or walks it if it is a directory.
 fn collect_lua_files(path: &Path, files: &mut Vec<PathBuf>) -> Result<(), LintError> {
-    let io_error = |source: io::Error| LintError::Io {
-        path: path.to_path_buf(),
-        source,
-    };
     let metadata = fs::metadata(path).map_err(|source| match source.kind() {
         io::ErrorKind::NotFound => LintError::MissingPath(path.to_path_buf()),
-        _ => io_error(source),
+        _ => LintError::Io {
+            path: path.to_path_buf(),
+            source,
+        },
     })?;
-    if !metadata.is_dir() {
+    if metadata.is_dir() {
+        walk_directory(path, files)
+    } else {
         files.push(path.to_path_buf());
-        return Ok(());
+        Ok(())
     }
-    let mut entries = fs::read_dir(path)
+}
+
+/// Adds every `*.lua` file below `directory` to `files`, in sorted order.
+/// Symbolic links (which could loop) are left out.
+fn walk_directory(directory: &Path, files: &mut Vec<PathBuf>) -> Result<(), LintError> {
+    let io_error = |source: io::Error| LintError::Io {
+        path: directory.to_path_buf(),
+        source,
+    };
+    let mut entries = fs::read_dir(directory)
         .map_err(io_error)?
-        .map(|entry| entry.map(|entry| entry.path()))
         .collect::<Result<Vec<_>, _>>()
         .map_err(io_error)?;
-    entries.sort();
+    entries.sort_by_key(fs::DirEntry::path);
     for entry in entries {
-        if entry.is_dir() {
-            collect_lua_files(&entry, files)?;
-        } else if entry
-            .extension()
-            .is_some_and(|extension| extension == "lua")
-        {
-            files.push(entry);
+        let file_type = entry.file_type().map_err(io_error)?;
+        let path = entry.path();
+        if file_type.is_symlink() {
+            continue;
+        }
+        if file_type.is_dir() {
+            walk_directory(&path, files)?;
+        } else if path.extension().is_some_and(|extension| extension == "lua") {
+            files.push(path);
         }
     }
     Ok(())
@@ -199,6 +229,28 @@ mod tests {
     fn marker_after_code_does_not_count() {
         let source = "local x = 1\n-- nag: game-api-boundary\n";
         assert!(!is_boundary_file(source));
+    }
+
+    #[test]
+    fn marker_inside_a_block_comment_does_not_count() {
+        assert!(!is_boundary_file(
+            "--[[\n-- nag: game-api-boundary\n]]\nlocal x = 1\n"
+        ));
+        assert!(!is_boundary_file(
+            "--[==[\n-- nag: game-api-boundary\n]==]\n"
+        ));
+    }
+
+    #[test]
+    fn marker_after_a_block_comment_counts() {
+        assert!(is_boundary_file(
+            "--[[ header ]]\n-- nag: game-api-boundary\nlocal x = 1\n"
+        ));
+    }
+
+    #[test]
+    fn marker_after_a_byte_order_mark_counts() {
+        assert!(is_boundary_file("\u{feff}-- nag: game-api-boundary\n"));
     }
 
     #[test]

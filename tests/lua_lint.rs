@@ -386,6 +386,18 @@ fn namespace_value_after_a_guard_is_still_reported() {
 }
 
 #[test]
+fn marker_inside_a_leading_block_comment_does_not_count() {
+    let source = "--[[\n-- nag: game-api-boundary\n]]\nlocal e = UnitPower(\"player\")\n";
+    assert_findings(&lint(source), &[(4, &["`UnitPower`"])]);
+}
+
+#[test]
+fn marker_after_a_leading_block_comment_counts() {
+    let source = "--[[ header ]]\n-- nag: game-api-boundary\nlocal e = UnitPower(\"player\")\n";
+    assert!(lint(source).is_empty());
+}
+
+#[test]
 fn marker_after_code_does_not_make_a_boundary() {
     let findings = lint(&format!(
         "local x = 1\n{BOUNDARY_MARKER}\nlocal e = UnitPower(\"player\")\n"
@@ -495,4 +507,39 @@ fn cli_fails_on_a_missing_path() {
         .expect("run nag lint");
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("no such file or directory"));
+}
+
+/// Creates a directory symbolic link. On Windows without the symlink
+/// privilege it falls back to a junction, which Rust also reports as a
+/// symbolic link. Returns false if neither can be made.
+fn try_symlink_dir(target: &Path, link: &Path) -> bool {
+    #[cfg(unix)]
+    let created = std::os::unix::fs::symlink(target, link).is_ok();
+    #[cfg(windows)]
+    let created = std::os::windows::fs::symlink_dir(target, link).is_ok()
+        || Command::new("cmd")
+            .arg("/C")
+            .arg("mklink")
+            .arg("/J")
+            .arg(link)
+            .arg(target)
+            .output()
+            .is_ok_and(|output| output.status.success());
+    if !created {
+        eprintln!("skipping the symlink part: cannot create a directory link");
+    }
+    created
+}
+
+#[test]
+fn directory_walk_skips_symlinks_and_survives_a_loop() {
+    let directory = scratch_dir("symlinks");
+    std::fs::create_dir_all(directory.join("real")).expect("create directory");
+    let bad = "local e = UnitPower(\"player\")\n";
+    std::fs::write(directory.join("real/bad.lua"), bad).expect("write bad.lua");
+    if try_symlink_dir(&directory, &directory.join("real").join("loop")) {
+        let findings = lint_paths(&[&directory]).expect("lint directory");
+        assert_eq!(findings.len(), 1, "{findings:#?}");
+    }
+    std::fs::remove_dir_all(&directory).expect("remove scratch directory");
 }
