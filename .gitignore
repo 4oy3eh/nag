@@ -19,3 +19,4 @@ Thumbs.db
 .claude/settings.local.json
 .claude/HANDOFF.md
 .claude/scheduled_tasks.lock
+.claude/worktrees/
