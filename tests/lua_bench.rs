@@ -995,6 +995,18 @@ fn guarded_fixture_runs_cleanly_through_a_fight() -> BenchResult<()> {
     Ok(())
 }
 
+/// The `file:line:` prefix Lua gives errors on the line of `fixture_file` marked with
+/// `marker`.
+fn marked_location(fixture_file: &str, marker: &str) -> String {
+    let path = fixture(fixture_file);
+    let source = std::fs::read_to_string(&path).expect("the fixture is readable");
+    let line = source
+        .lines()
+        .position(|line| line.contains(marker))
+        .unwrap_or_else(|| panic!("no {marker:?} in {}", path.display()));
+    format!("{fixture_file}:{}:", line + 1)
+}
+
 #[test]
 fn proof_the_bench_catches_an_unguarded_comparison() -> BenchResult<()> {
     // Without secrets the buggy addon runs: the bug is invisible to a plain Lua test.
@@ -1004,10 +1016,14 @@ fn proof_the_bench_catches_an_unguarded_comparison() -> BenchResult<()> {
     fight(&plain)?;
     assert!(plain.addon_table("UnguardedEnergy")?.get::<bool>("ready")?);
 
-    // With secrets the same code throws in combat, at the comparison line.
+    // With secrets the same code throws in combat, at the marked comparison line.
     let secret = rogue_bench()?;
     secret.load_addon(fixture("UnguardedEnergy"))?;
-    let message = expect_error(fight(&secret), "UnguardedEnergy/UnguardedEnergy.lua:13:");
+    let location = marked_location(
+        "UnguardedEnergy/UnguardedEnergy.lua",
+        "-- bench: unguarded comparison",
+    );
+    let message = expect_error(fight(&secret), &location);
     assert!(message.contains("attempt to compare"), "{message}");
     Ok(())
 }

@@ -10,7 +10,7 @@ private.ready = false
 local function read_energy()
     local energy = UnitPower("player", Enum.PowerType.Energy)
     private.readings = private.readings + 1
-    if energy >= 40 then
+    if energy >= 40 then -- bench: unguarded comparison
         private.ready = true
     end
 end
