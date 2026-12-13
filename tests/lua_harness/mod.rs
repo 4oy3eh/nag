@@ -299,6 +299,18 @@ impl Bench {
         self.control("set_power_event_order", order)
     }
 
+    /// Delays `SPELL_UPDATE_USABLE` by `seconds` after regeneration lifts energy over a spell
+    /// cost (default 0: at the crossing). `IsSpellUsable` changes at the crossing either way.
+    /// Usability changes from casts, cooldowns and the target still fire at once.
+    pub fn set_usable_event_latency(&self, seconds: f64) -> BenchResult<()> {
+        if !(seconds >= 0.0 && seconds.is_finite()) {
+            return Err(BenchError::new(format!(
+                "bad usable event latency {seconds}"
+            )));
+        }
+        self.control("set_usable_event_latency", seconds)
+    }
+
     /// Turns secret values on or off. Off, every API returns plain values in combat; the
     /// restriction events still fire.
     pub fn set_secrecy(&self, enabled: bool) -> BenchResult<()> {

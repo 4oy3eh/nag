@@ -15,7 +15,6 @@ const SLICE_AND_DICE: u32 = 5171;
 const RUPTURE: u32 = 1943;
 const SPRINT: u32 = 2983;
 const GCD_SPELL: u32 = 29515;
-const FRAME_STEP: f64 = 1.0 / 30.0;
 
 /// Lua that records the listed events (`EVENTS`) with their payload and time.
 const RECORDER: &str = r##"
@@ -318,50 +317,64 @@ fn power_updates_fire_as_energy_changes() -> BenchResult<()> {
 
 // --- Usability and cooldowns -----------------------------------------------------------
 
-#[test]
-fn spell_usable_flips_when_energy_crosses_the_cost() -> BenchResult<()> {
-    let bench = rogue_bench()?;
+/// Lua that logs every `SPELL_UPDATE_USABLE` with its time and Sinister Strike's usability.
+const USABLE_LOG: &str = "
+usable_times, usable_flags = {}, {}
+local frame = CreateFrame('Frame')
+frame:RegisterEvent('SPELL_UPDATE_USABLE')
+frame:SetScript('OnEvent', function()
+    usable_times[#usable_times + 1] = GetTime()
+    usable_flags[#usable_flags + 1] = (C_Spell.IsSpellUsable(1752))
+end)
+";
+
+fn sinister_strike_usable(bench: &Bench) -> BenchResult<(bool, bool)> {
+    bench.eval("C_Spell.IsSpellUsable(1752)")
+}
+
+/// Starts at 0 energy (10 per second, Sinister Strike costs 40) with the usable log on.
+/// Returns the time regeneration crosses 40.
+fn start_usable_run(bench: &Bench) -> BenchResult<f64> {
     bench.set_energy(0.0)?;
-    let start = bench.now()?;
-    bench.exec(
-        "usable_log = {}
-        local frame = CreateFrame('Frame')
-        frame:RegisterEvent('SPELL_UPDATE_USABLE')
-        frame:SetScript('OnEvent', function()
-            local usable, no_power = C_Spell.IsSpellUsable(1752)
-            usable_log[#usable_log + 1] = { GetTime(), usable, no_power }
-        end)",
-    )?;
-    assert_eq!(
-        bench.eval::<(bool, bool)>("C_Spell.IsSpellUsable(1752)")?,
-        (false, true)
-    );
+    bench.exec(USABLE_LOG)?;
+    Ok(bench.now()? + 4.0)
+}
+
+#[test]
+fn spell_usable_flips_exactly_when_energy_crosses_the_cost() -> BenchResult<()> {
+    let bench = rogue_bench()?;
+    let crossing = start_usable_run(&bench)?;
+    assert_eq!(sinister_strike_usable(&bench)?, (false, true));
     bench.advance(3.9)?;
-    assert_eq!(
-        bench.eval::<(bool, bool)>("C_Spell.IsSpellUsable(1752)")?,
-        (false, true)
-    );
+    assert_eq!(sinister_strike_usable(&bench)?, (false, true));
     bench.advance(1.1)?;
-    assert_eq!(
-        bench.eval::<(bool, bool)>("C_Spell.IsSpellUsable(1752)")?,
-        (true, false)
-    );
-    let flips: Vec<f64> = bench.eval(
-        "local times = {}
-        for _, entry in ipairs(usable_log) do
-            if entry[2] then times[#times + 1] = entry[1] end
-        end
-        return times",
-    )?;
-    let crossing = start + 4.0;
+    assert_eq!(sinister_strike_usable(&bench)?, (true, false));
+    let times: Vec<f64> = bench.eval("usable_times")?;
+    assert_eq!(times.len(), 1, "one SPELL_UPDATE_USABLE: {times:?}");
+    assert_close(times[0], crossing);
+    assert_eq!(bench.eval::<Vec<bool>>("usable_flags")?, vec![true]);
+    Ok(())
+}
+
+#[test]
+fn usable_event_latency_delays_only_the_event() -> BenchResult<()> {
+    let bench = rogue_bench()?;
+    bench.set_usable_event_latency(0.25)?;
+    let crossing = start_usable_run(&bench)?;
+    bench.advance(4.1)?;
+    assert_eq!(sinister_strike_usable(&bench)?, (true, false));
     assert!(
-        !flips.is_empty(),
-        "SPELL_UPDATE_USABLE fired at the crossing"
+        bench.eval::<Vec<f64>>("usable_times")?.is_empty(),
+        "event not yet fired"
     );
-    assert!(
-        flips[0] >= crossing - 1e-6 && flips[0] <= crossing + FRAME_STEP,
-        "fired at {}, crossing at {crossing}",
-        flips[0]
+    bench.advance(0.9)?;
+    let times: Vec<f64> = bench.eval("usable_times")?;
+    assert_eq!(times.len(), 1, "one SPELL_UPDATE_USABLE: {times:?}");
+    assert_close(times[0], crossing + 0.25);
+    assert_eq!(bench.eval::<Vec<bool>>("usable_flags")?, vec![true]);
+    expect_error(
+        bench.set_usable_event_latency(-1.0),
+        "bad usable event latency",
     );
     Ok(())
 }

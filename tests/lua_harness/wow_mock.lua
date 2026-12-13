@@ -111,6 +111,8 @@ local world = {
     next_aura_instance = 1,
     cast_count = 0,
     usable_key = "",
+    usable_latency = 0,
+    pending_usable = {},
     power_event_order = "before",
     printed = {},
     timers = {},
@@ -538,6 +540,37 @@ local function refresh_usable(force)
     end
 end
 
+-- Re-checks usability after regeneration. When energy crossed a cost, SPELL_UPDATE_USABLE
+-- fires now or, with a latency set, that many seconds later; IsSpellUsable changes at once.
+local function refresh_usable_after_regen()
+    local key = usable_key()
+    if key == world.usable_key then
+        return
+    end
+    world.usable_key = key
+    if world.usable_latency > 0 then
+        table.insert(world.pending_usable, world.now + world.usable_latency)
+    else
+        fire_event("SPELL_UPDATE_USABLE")
+    end
+end
+
+-- Fires the delayed SPELL_UPDATE_USABLE events that are due.
+local function fire_delayed_usable()
+    local waiting, due = {}, 0
+    for _, at in ipairs(world.pending_usable) do
+        if at <= world.now + EPSILON then
+            due = due + 1
+        else
+            waiting[#waiting + 1] = at
+        end
+    end
+    world.pending_usable = waiting
+    for _ = 1, due do
+        fire_event("SPELL_UPDATE_USABLE")
+    end
+end
+
 -- True while the global cooldown runs.
 local function gcd_active()
     return world.gcd_end > world.now + EPSILON
@@ -783,9 +816,12 @@ local function next_energy_crossing()
     return earliest
 end
 
--- Earliest aura expiry or cooldown end after now, or nil.
+-- Earliest aura expiry, cooldown end or delayed usability event after now, or nil.
 local function next_expiry()
     local earliest = world.gcd_end > world.now and world.gcd_end or nil
+    for _, at in ipairs(world.pending_usable) do
+        earliest = earliest and math.min(earliest, at) or at
+    end
     for _, cooldown in pairs(world.cooldowns) do
         earliest = earliest and math.min(earliest, cooldown.ends) or cooldown.ends
     end
@@ -839,7 +875,8 @@ end
 local function process_due()
     expire_auras()
     end_cooldowns()
-    refresh_usable(false)
+    refresh_usable_after_regen()
+    fire_delayed_usable()
     if world.last_frame + world.frame_step <= world.now + EPSILON then
         frame_tick()
     end
@@ -1231,6 +1268,12 @@ end
 function control.set_power_event_order(order)
     assert(order == "before" or order == "after", "power event order is 'before' or 'after'")
     world.power_event_order = order
+end
+
+-- Delay of SPELL_UPDATE_USABLE after regeneration crosses a spell cost (0 = at the crossing).
+function control.set_usable_event_latency(seconds)
+    assert(seconds >= 0, "usable event latency must not be negative")
+    world.usable_latency = seconds
 end
 
 function control.set_secrecy(enabled)

@@ -26,6 +26,7 @@ Lua message with its traceback and prints it as is, so a test that returns
 | `advance(seconds)` | Moves the clock (see "Time" below). |
 | `set_frame_step(seconds)` | Time between frame ticks, default 1/30 s. |
 | `enter_combat()` / `leave_combat()` | The combat sequence (see "Combat" below). |
+| `set_usable_event_latency(seconds)` | Delays `SPELL_UPDATE_USABLE` after regeneration crosses a spell cost (default 0). |
 | `set_secrecy(enabled)` | Off: every API returns plain values in combat (restriction events still fire). For proof tests. |
 | `set_power_event_order(PowerEventOrder)` | Whether a cast's energy `UNIT_POWER_FREQUENT` comes `BeforeCast` (default) or `AfterCast` its `UNIT_SPELLCAST_SUCCEEDED`. |
 | `define_spell(&SpellDef)` | A spell the player knows: id, name, energy cost, cooldown, GCD, combo points added, consumes combo points, needs a target, known, and an optional `AuraDef` (unit, duration, seconds per consumed combo point, secret in combat). The aura has the spell's ID and name. |
@@ -41,7 +42,9 @@ Lua message with its traceback and prints it as is, so a test that returns
 
 - energy regenerates continuously (clamped to the maximum);
 - when energy reaches a defined spell's cost, usability is re-checked and
-  `SPELL_UPDATE_USABLE` fires at that exact time;
+  `SPELL_UPDATE_USABLE` fires at that exact time, or `set_usable_event_latency` seconds later
+  (`IsSpellUsable` changes at the crossing either way; changes from casts, cooldowns and the
+  target fire at once);
 - auras expire (`UNIT_AURA` with `removedAuraInstanceIDs`), cooldowns end
   (`SPELL_UPDATE_COOLDOWN` with the spell ID, then `SPELL_UPDATE_USABLE`), the GCD ends
   (`SPELL_UPDATE_COOLDOWN` without payload);
