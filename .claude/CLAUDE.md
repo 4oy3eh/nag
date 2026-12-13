@@ -37,6 +37,9 @@ to `PATH`.
 - Energy regenerates continuously (not in ticks). The engine estimates it as an interval
   from casts, regen rate and `IsSpellUsable` threshold crossings.
 - The global cooldown spell is 29515, not 61304.
+- API boundary: game functions that can return secret values are referenced only in Lua
+  files marked `-- nag: game-api-boundary`; they guard with `issecretvalue` and hand plain
+  values (or `nil`) to the rest of the addon. `nag lint` enforces it.
 - Work only with data the game exposes. Never try to defeat or bypass Blizzard's protection.
 
 ## Quality gates
