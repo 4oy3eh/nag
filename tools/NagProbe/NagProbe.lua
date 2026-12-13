@@ -2,6 +2,9 @@
 -- WoW Forever client. Results go to the NagProbeDB saved variable, written
 -- to disk on /reload or logout.
 --
+-- nag: game-api-boundary
+-- Boundary file: a diagnostic that reads raw game values on purpose, guarded by issecretvalue.
+--
 -- Commands:
 --   /nagprobe        full scan (environment, spellbook, talents, weapon, snapshot)
 --   /nagprobe snap   one snapshot of combat values (run it in combat)

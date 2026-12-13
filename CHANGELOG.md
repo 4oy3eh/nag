@@ -1,5 +1,22 @@
 # Changelog
 
+## 2026-12-13 — lua: test bench and game-API boundary lint (stage 2 of docs/PLAN.md)
+- `src/lua_lint/` + `nag lint <path>...`: secret-capable game APIs may be referenced only in
+  Lua files marked `-- nag: game-api-boundary`. This replaces the planned comparison linter:
+  Lua 5.1 cannot catch `secret == 5` at run time, so the lint keeps secret values from
+  reaching ordinary code in the first place. It follows aliases (also through parentheses and
+  `and`/`or`) and reports escape routes: `getfenv`/`setfenv`, `_G` or a secret-capable
+  namespace used as a value. `mise run lint` runs it on the whole repo (skipping `tests`,
+  `target`, `reference` and hidden folders), the hk hooks on the same files.
+- `tests/lua_harness/`: the Lua test bench. `Bench` (Rust, mlua, Lua 5.1) over a mocked
+  WoW Forever API (`wow_mock.lua`): secret values that throw on compare and arithmetic,
+  continuous energy regen, spell usability crossings, cooldowns and GCD 29515, auras,
+  events, frames, timers, the combat restriction state. Unconfirmed game behaviour is
+  configurable: the cast power event order and a latency for `SPELL_UPDATE_USABLE`.
+- `tests/lua_bench.rs`: self-tests of the bench, plus a proof that an addon comparing energy
+  without a guard throws in combat while a guarded one runs through a fight.
+- `docs/PLAN.md` and the `wow-forever-api` skill describe the API boundary.
+
 ## 2026-12-13 — siml: parser and `nag explain` (stage 1 of docs/PLAN.md)
 - `src/siml/`: parser for WoWSims SIML exports into a semantic syntax tree; every game-state
   read is a typed `Query`, unknown constructs are errors with the SIML line number.

@@ -12,6 +12,10 @@ Nag rotation helper needs and cannot get outside the game.
 | Combat snapshots: energy, combo points, target health, cooldowns, auras | Find out which values the client hides as secret in combat |
 | `UI_ERROR_MESSAGE`, `UNIT_SPELLCAST_SUCCEEDED`, combat log access | Detect "must be behind the target" and track casts |
 
+`NagProbe.lua` is a game-API boundary file (`-- nag: game-api-boundary`): it reads
+raw game values on purpose and guards each with `issecretvalue`, so the boundary
+lint (`nag lint`) lets it call secret-capable APIs.
+
 ## Install
 
 Copy the `NagProbe` folder to `World of Warcraft\_forever_\Interface\AddOns\`

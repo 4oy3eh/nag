@@ -22,6 +22,15 @@ local linters = new Mapping<String, Step> {
         glob = List("**/*.lua")
         check = "selene {{files}}"
     }
+    // Game functions that can return secret values may only be used in
+    // files marked `-- nag: game-api-boundary` (see src/lua_lint).
+    ["game-api-boundary"] {
+        glob = List("**/*.lua")
+        // Same skips as the directory walk of `nag lint` (SKIPPED_DIRECTORIES):
+        // the test harness mocks the game API; the rest is not addon code.
+        exclude = List("**/tests/**", "**/target/**", "**/reference/**", "**/.*/**")
+        check = "cargo run -q -- lint {{files}}"
+    }
 }
 
 hooks {
