@@ -23,6 +23,7 @@ mod checker;
 mod prepass;
 pub mod secret_apis;
 
+use std::ffi::OsStr;
 use std::fmt;
 use std::fs;
 use std::io;
@@ -34,6 +35,10 @@ use full_moon::tokenizer::{Lexer, LexerResult, TokenType};
 /// The comment line that makes a Lua file a game-API boundary file. It must
 /// be a line comment of its own among the comments at the top of the file.
 pub const BOUNDARY_MARKER: &str = "-- nag: game-api-boundary";
+
+/// Directories a directory walk skips, besides every hidden directory (name
+/// starting with `.`). Paths given explicitly are always linted.
+pub const SKIPPED_DIRECTORIES: &[&str] = &["target", "reference", "tests", ".git", ".claude"];
 
 /// One lint finding: where it is and what is wrong.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -148,8 +153,9 @@ pub fn lint_source(label: &str, source: &str) -> Vec<Finding> {
 }
 
 /// Lints Lua files and directories. A directory is searched recursively for
-/// `*.lua` files; the walk skips symbolic links. A path given explicitly is
-/// linted whatever its extension. Findings are labelled with the file path.
+/// `*.lua` files; the walk skips [`SKIPPED_DIRECTORIES`], hidden directories
+/// and symbolic links. A path given explicitly is linted whatever its name or
+/// extension. Findings are labelled with the file path.
 ///
 /// # Errors
 ///
@@ -171,6 +177,12 @@ pub fn lint_paths<P: AsRef<Path>>(paths: &[P]) -> Result<Vec<Finding>, LintError
     Ok(findings)
 }
 
+/// Returns true when a directory walk skips a directory with this name.
+pub fn is_skipped_directory(name: &OsStr) -> bool {
+    let name = name.to_string_lossy();
+    name.starts_with('.') || SKIPPED_DIRECTORIES.contains(&name.as_ref())
+}
+
 /// Adds `path` to `files` if it is a file, or walks it if it is a directory.
 fn collect_lua_files(path: &Path, files: &mut Vec<PathBuf>) -> Result<(), LintError> {
     let metadata = fs::metadata(path).map_err(|source| match source.kind() {
@@ -189,7 +201,7 @@ fn collect_lua_files(path: &Path, files: &mut Vec<PathBuf>) -> Result<(), LintEr
 }
 
 /// Adds every `*.lua` file below `directory` to `files`, in sorted order.
-/// Symbolic links (which could loop) are left out.
+/// Skipped directories and symbolic links (which could loop) are left out.
 fn walk_directory(directory: &Path, files: &mut Vec<PathBuf>) -> Result<(), LintError> {
     let io_error = |source: io::Error| LintError::Io {
         path: directory.to_path_buf(),
@@ -207,7 +219,9 @@ fn walk_directory(directory: &Path, files: &mut Vec<PathBuf>) -> Result<(), Lint
             continue;
         }
         if file_type.is_dir() {
-            walk_directory(&path, files)?;
+            if !is_skipped_directory(&entry.file_name()) {
+                walk_directory(&path, files)?;
+            }
         } else if path.extension().is_some_and(|extension| extension == "lua") {
             files.push(path);
         }
@@ -251,6 +265,16 @@ mod tests {
     #[test]
     fn marker_after_a_byte_order_mark_counts() {
         assert!(is_boundary_file("\u{feff}-- nag: game-api-boundary\n"));
+    }
+
+    #[test]
+    fn skipped_directories() {
+        for name in ["target", "reference", "tests", ".git", ".claude", ".vscode"] {
+            assert!(is_skipped_directory(OsStr::new(name)), "{name}");
+        }
+        for name in ["dist", "tools", "addon"] {
+            assert!(!is_skipped_directory(OsStr::new(name)), "{name}");
+        }
     }
 
     #[test]

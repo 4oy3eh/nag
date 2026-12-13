@@ -3,15 +3,14 @@
 //! ```text
 //! nag explain <rotation.siml>   print the rotation as readable text
 //! nag lint <path>...            check addon Lua against the game-API boundary
+//! nag --help                    print the usage, including what `lint` skips
 //! ```
 
 use std::process::ExitCode;
 
 use nag::explain::explain;
-use nag::lua_lint::lint_paths;
+use nag::lua_lint::{SKIPPED_DIRECTORIES, lint_paths};
 use nag::siml::parse_document;
-
-const USAGE: &str = "usage: nag explain <rotation.siml> | nag lint <path>...";
 
 /// What a command prints on stdout and whether it passed.
 struct Report {
@@ -26,7 +25,11 @@ fn main() -> ExitCode {
     let result = match args.split_first() {
         Some((command, [path])) if command == "explain" => run_explain(path),
         Some((command, paths)) if command == "lint" && !paths.is_empty() => run_lint(paths),
-        _ => Err(USAGE.to_string()),
+        Some((command, [])) if ["--help", "-h", "help"].contains(&command.as_str()) => Ok(Report {
+            text: usage(),
+            passed: true,
+        }),
+        _ => Err(usage()),
     };
     match result {
         Ok(report) => {
@@ -42,6 +45,22 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// Returns the usage text.
+fn usage() -> String {
+    format!(
+        "usage:
+  nag explain <rotation.siml>   print the rotation as readable text
+  nag lint <path>...            check Lua against the game-API boundary: secret-capable
+                                game APIs only in files marked `-- nag: game-api-boundary`.
+                                Directories are searched for *.lua, skipping symbolic links,
+                                hidden directories and: {}.
+                                File paths are always linted.
+                                Prints path:line:col: message per finding; exits 1 on any.
+",
+        SKIPPED_DIRECTORIES.join(", ")
+    )
 }
 
 /// Reads and parses a SIML file and returns its explanation.

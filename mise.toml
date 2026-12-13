@@ -27,7 +27,8 @@ run = [
     "cargo clippy --all-targets -- -D warnings",
     "selene .",
     # Secret-capable game APIs only in `-- nag: game-api-boundary` files.
-    "cargo run -q -- lint tools",
+    # The walk skips target, reference, tests, .git, .claude and hidden dirs.
+    "cargo run -q -- lint .",
 ]
 
 [tasks.test]

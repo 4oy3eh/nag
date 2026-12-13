@@ -7,7 +7,9 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use nag::lua_lint::{BOUNDARY_MARKER, Finding, LintError, lint_paths, lint_source};
+use nag::lua_lint::{
+    BOUNDARY_MARKER, Finding, LintError, SKIPPED_DIRECTORIES, lint_paths, lint_source,
+};
 
 /// Lints `source` as a non-boundary file.
 fn lint(source: &str) -> Vec<Finding> {
@@ -470,7 +472,7 @@ fn directories_are_searched_for_lua_files() {
 #[test]
 fn cli_is_silent_and_succeeds_on_clean_files() {
     let output = Command::new(env!("CARGO_BIN_EXE_nag"))
-        .args(["lint", "tools"])
+        .args(["lint", "."])
         .current_dir(repo_root())
         .output()
         .expect("run nag lint");
@@ -509,6 +511,56 @@ fn cli_fails_on_a_missing_path() {
     assert!(String::from_utf8_lossy(&output.stderr).contains("no such file or directory"));
 }
 
+#[test]
+fn directory_walk_skips_build_test_reference_and_hidden_directories() {
+    let directory = scratch_dir("skips");
+    let bad = "local e = UnitPower(\"player\")\n";
+    let skipped = [
+        "target",
+        "reference",
+        "tests",
+        ".git",
+        ".claude",
+        ".hidden",
+        "src/tests",
+    ];
+    let linted = ["dist", "addon", "src"];
+    for subdirectory in skipped.iter().chain(&linted) {
+        std::fs::create_dir_all(directory.join(subdirectory)).expect("create directory");
+        std::fs::write(directory.join(subdirectory).join("bad.lua"), bad).expect("write bad.lua");
+    }
+    let findings = lint_paths(&[&directory]).expect("lint directory");
+    let mut labels: Vec<String> = findings
+        .iter()
+        .map(|finding| {
+            let path = Path::new(&finding.label);
+            let parent = path.parent().expect("parent").file_name().expect("name");
+            parent.to_string_lossy().into_owned()
+        })
+        .collect();
+    labels.sort();
+    assert_eq!(labels, ["addon", "dist", "src"]);
+    std::fs::remove_dir_all(&directory).expect("remove scratch directory");
+}
+
+#[test]
+fn explicit_paths_in_skipped_directories_are_linted() {
+    let directory = scratch_dir("explicit");
+    let bad = "local e = UnitPower(\"player\")\n";
+    for subdirectory in ["tests", ".hidden"] {
+        std::fs::create_dir_all(directory.join(subdirectory)).expect("create directory");
+        std::fs::write(directory.join(subdirectory).join("bad.lua"), bad).expect("write bad.lua");
+    }
+    let file = directory.join("tests/bad.lua");
+    assert_eq!(lint_paths(&[&file]).expect("lint file").len(), 1);
+    let hidden_root = directory.join(".hidden");
+    assert_eq!(
+        lint_paths(&[&hidden_root]).expect("lint directory").len(),
+        1
+    );
+    std::fs::remove_dir_all(&directory).expect("remove scratch directory");
+}
+
 /// Creates a directory symbolic link. On Windows without the symlink
 /// privilege it falls back to a junction, which Rust also reports as a
 /// symbolic link. Returns false if neither can be made.
@@ -542,4 +594,18 @@ fn directory_walk_skips_symlinks_and_survives_a_loop() {
         assert_eq!(findings.len(), 1, "{findings:#?}");
     }
     std::fs::remove_dir_all(&directory).expect("remove scratch directory");
+}
+
+#[test]
+fn cli_help_lists_the_skipped_directories() {
+    let output = Command::new(env!("CARGO_BIN_EXE_nag"))
+        .arg("--help")
+        .output()
+        .expect("run nag --help");
+    assert!(output.status.success());
+    let stdout = String::from_utf8(output.stdout).expect("utf-8 output");
+    for name in SKIPPED_DIRECTORIES {
+        assert!(stdout.contains(name), "{name} missing from {stdout}");
+    }
+    assert!(stdout.contains("hidden directories") && stdout.contains("symbolic links"));
 }
