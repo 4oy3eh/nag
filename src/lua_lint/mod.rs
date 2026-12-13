@@ -7,14 +7,20 @@
 //! [`BOUNDARY_MARKER`] comment among their leading comment lines. This lint
 //! reports every reference to a function from [`secret_apis::SECRET_API_NAMES`]
 //! in any other file: calls, plain references (`local f = UnitPower`),
-//! dotted access (`C_Spell.GetSpellCooldown`), namespace aliases
-//! (`local Spell = C_Spell; Spell.GetSpellCooldown`) and `_G` access
-//! (`_G.UnitPower`, `_G["UnitPower"]`). Parse errors are findings too.
+//! dotted access (`C_Spell.GetSpellCooldown`, `(C_Spell).GetSpellCooldown`),
+//! namespace aliases (`local Spell = C_Spell or {}`) and `_G` access
+//! (`_G.UnitPower`, `_G["UnitPower"]`). It also reports the escape routes
+//! around the boundary: `getfenv`/`setfenv`, `_G` used other than as
+//! `_G.Name` or `_G["Name"]`, and a namespace of a listed API used as a value
+//! other than as an existence test (`if C_Spell then`). Parse errors are
+//! findings too.
 //!
 //! Names are matched without regard to scope: a local that shadows a listed
 //! global is reported as well. Rename it.
 
+mod chain;
 mod checker;
+mod prepass;
 pub mod secret_apis;
 
 use std::fmt;

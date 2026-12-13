@@ -1,6 +1,8 @@
-//! Game-API boundary lint: every rule fires on inline Lua outside a boundary
-//! file and stays quiet inside one; readable APIs pass; the committed
-//! NagProbe passes; `nag lint` prints findings and sets its exit code.
+//! Game-API boundary lint: every rule and escape route fires on inline Lua
+//! outside a boundary file and stays quiet inside one; readable APIs and
+//! existence guards pass; the marker is read from real line comments; the
+//! directory walk skips what it should; the committed NagProbe passes;
+//! `nag lint` prints findings and sets its exit code.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -28,6 +30,22 @@ fn assert_single(findings: &[Finding], line: usize, expected: &[&str]) {
             "{:?} lacks {part:?}",
             findings[0].message
         );
+    }
+}
+
+/// Asserts one finding per entry of `expected`, in order: its line and the
+/// parts its message contains.
+fn assert_findings(findings: &[Finding], expected: &[(usize, &[&str])]) {
+    assert_eq!(findings.len(), expected.len(), "findings: {findings:#?}");
+    for (finding, (line, parts)) in findings.iter().zip(expected) {
+        assert_eq!(finding.line, *line, "finding: {finding:?}");
+        for part in *parts {
+            assert!(
+                finding.message.contains(part),
+                "{:?} lacks {part:?}",
+                finding.message
+            );
+        }
     }
 }
 
@@ -164,16 +182,24 @@ fn findings_point_at_line_and_column() {
     );
 }
 
+/// Message part of every escape-route finding.
+const ESCAPE: &str = "escape route around the game-API boundary";
+
 #[test]
 fn namespace_alias_is_caught() {
     let findings = lint("local Spell = C_Spell\nlocal info = Spell.GetSpellCooldown(1752)\n");
-    assert_single(
+    assert_findings(
         &findings,
-        2,
         &[
-            "call to",
-            "`C_Spell.GetSpellCooldown`",
-            "through alias `Spell`",
+            (1, &["namespace `C_Spell`", ESCAPE]),
+            (
+                2,
+                &[
+                    "call to",
+                    "`C_Spell.GetSpellCooldown`",
+                    "through alias `Spell`",
+                ],
+            ),
         ],
     );
 }
@@ -181,10 +207,12 @@ fn namespace_alias_is_caught() {
 #[test]
 fn global_table_alias_is_caught() {
     let findings = lint("local G = _G\nlocal health = G.UnitHealth(\"target\")\n");
-    assert_single(
+    assert_findings(
         &findings,
-        2,
-        &["_G access to", "`UnitHealth`", "through alias `G`"],
+        &[
+            (1, &["`_G` used as a value", ESCAPE]),
+            (2, &["_G access to", "`UnitHealth`", "through alias `G`"]),
+        ],
     );
 }
 
@@ -192,31 +220,169 @@ fn global_table_alias_is_caught() {
 fn namespace_alias_through_global_table_is_caught() {
     let findings =
         lint("Auras = _G.C_UnitAuras\nlocal aura = Auras.GetAuraDataByIndex(\"player\", 1)\n");
-    assert_single(
+    assert_findings(
         &findings,
-        2,
-        &["call to", "`C_UnitAuras.GetAuraDataByIndex`"],
+        &[
+            (1, &["namespace `C_UnitAuras`", ESCAPE]),
+            (
+                2,
+                &[
+                    "call to",
+                    "`C_UnitAuras.GetAuraDataByIndex`",
+                    "through alias `Auras`",
+                ],
+            ),
+        ],
     );
 }
 
 #[test]
-fn readable_apis_pass() {
+fn alias_through_or_and_is_caught() {
+    for source in [
+        "local S = C_Spell or {}\nS.GetSpellCooldown(1)\n",
+        "local S = {} or C_Spell\nS.GetSpellCooldown(1)\n",
+        "local S = ok and (C_Spell) or nil\nS.GetSpellCooldown(1)\n",
+    ] {
+        let findings = lint(source);
+        let last = findings.last().expect("a finding");
+        assert_eq!(last.line, 2, "{source}: {findings:#?}");
+        assert!(
+            last.message.contains("through alias `S`"),
+            "{source}: {findings:#?}"
+        );
+    }
+}
+
+#[test]
+fn alias_through_parentheses_is_caught() {
+    let findings = lint("local E = (_G)\nE.UnitPower(\"player\")\n");
+    assert_findings(
+        &findings,
+        &[
+            (1, &["`_G` used as a value", ESCAPE]),
+            (2, &["_G access to", "`UnitPower`", "through alias `E`"]),
+        ],
+    );
+}
+
+#[test]
+fn parenthesised_prefixes_are_one_finding() {
+    let cases: &[(&str, &[&str])] = &[
+        (
+            "local e = (_G).UnitPower(\"player\")",
+            &["_G access to", "`UnitPower`"],
+        ),
+        (
+            "local i = (C_Spell).GetSpellCooldown(1)",
+            &["call to", "`C_Spell.GetSpellCooldown`"],
+        ),
+        (
+            "local i = ((C_Spell)).GetSpellCooldown(1)",
+            &["call to", "`C_Spell.GetSpellCooldown`"],
+        ),
+        (
+            "local i = (C_Spell.GetSpellCooldown)(1)",
+            &["`C_Spell.GetSpellCooldown`"],
+        ),
+        (
+            "local i = (_G.C_Spell).GetSpellCooldown(1)",
+            &["_G access to", "`C_Spell.GetSpellCooldown`"],
+        ),
+    ];
+    for (source, parts) in cases {
+        assert_findings(&lint(source), &[(1, parts)]);
+    }
+}
+
+/// Escape routes around the boundary, with the message part each finding has.
+const ESCAPE_CASES: &[(&str, &str)] = &[
+    ("getfenv(0).UnitPower(\"player\")", "`getfenv`"),
+    ("local env = getfenv", "`getfenv`"),
+    ("setfenv(1, {})", "`setfenv`"),
+    ("_G.getfenv(0)", "`getfenv`"),
+    ("rawget(_G, \"UnitPower\")", "`_G` used as a value"),
+    (
+        "local k = \"UnitPower\"\nlocal f = _G[k]",
+        "`_G` used as a value",
+    ),
+    ("f(_G)", "`_G` used as a value"),
+    ("M.api = _G", "`_G` used as a value"),
+    ("setmetatable({}, { __index = _G })", "`_G` used as a value"),
+    ("local t = { _G }", "`_G` used as a value"),
+    ("_G(1)", "`_G` used as a value"),
+    ("local t = { C_Spell = C_Spell }", "namespace `C_Spell`"),
+    ("local S = C_Spell", "namespace `C_Spell`"),
+    ("local C_UnitAuras = C_UnitAuras", "namespace `C_UnitAuras`"),
+    ("pass(C_UnitAuras)", "namespace `C_UnitAuras`"),
+    ("local f = C_Spell[name]", "namespace `C_Spell`"),
+    ("local t = _G.C_Spell", "namespace `C_Spell`"),
+    ("local t = _G[\"C_Spell\"]", "namespace `C_Spell`"),
+    ("C_Spell:GetSpellCooldown(1)", "namespace `C_Spell`"),
+    ("local S = C_Spell or {}", "namespace `C_Spell`"),
+];
+
+#[test]
+fn each_escape_route_fires_outside_a_boundary_file() {
+    for (source, subject) in ESCAPE_CASES {
+        let findings = lint(&format!("{source}\n"));
+        assert_eq!(findings.len(), 1, "{source}: {findings:#?}");
+        let message = &findings[0].message;
+        assert!(
+            message.contains(subject) && message.contains(ESCAPE),
+            "{source}: {message}"
+        );
+    }
+}
+
+#[test]
+fn each_escape_route_passes_in_a_boundary_file() {
+    for (source, _) in ESCAPE_CASES {
+        let findings = lint_as_boundary(&format!("{source}\n"));
+        assert!(findings.is_empty(), "{source}: {findings:#?}");
+    }
+}
+
+#[test]
+fn readable_apis_and_plain_global_access_pass() {
     let source = r#"
 local usable, noPower = C_Spell.IsSpellUsable(1752)
 local costs = C_Spell.GetSpellPowerCost(1752)
+local alsoUsable = (C_Spell).IsSpellUsable(1752)
+local viaGlobal = _G.C_Spell.IsSpellUsable(1752)
 local now = GetTime()
-local Spell = C_Spell
-local alsoUsable = Spell.IsSpellUsable(1752)
-local spellTable = _G["C_Spell"]
 local name = "UnitPower"
-local dynamic = _G[name]
 local record = { UnitPower = 1 }
 local field = record.UnitPower
-local timer = C_Timer.After(0, function() end)
+local Timer = C_Timer
+local timer = Timer.After(0, function() end)
 local secret = issecretvalue(now)
+_G.SLASH_NAG1 = "/nag"
+local saved = _G["NagDB"]
 "#;
     let findings = lint(source);
     assert!(findings.is_empty(), "{findings:#?}");
+}
+
+#[test]
+fn existence_guards_on_namespaces_pass() {
+    let source = r#"
+if C_Spell and C_Spell.IsSpellUsable then end
+if not C_UnitAuras then return end
+if C_UnitAuras then elseif C_Spell then end
+while not C_Spell do end
+repeat until C_Spell
+local cost = C_Spell and C_Spell.GetSpellPowerCost(1752)
+if _G.C_Spell then end
+"#;
+    let findings = lint(source);
+    assert!(findings.is_empty(), "{findings:#?}");
+}
+
+#[test]
+fn namespace_value_after_a_guard_is_still_reported() {
+    // Only the guard is exempt; the right operand of `and` flows on.
+    let findings = lint("local S = C_Spell and C_Spell\n");
+    assert_findings(&findings, &[(1, &["namespace `C_Spell`", ESCAPE])]);
 }
 
 #[test]
