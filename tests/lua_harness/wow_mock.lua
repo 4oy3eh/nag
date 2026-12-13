@@ -10,6 +10,10 @@
 
 local env = ...
 
+-- The plain library functions, captured before the sandbox wraps them for secret values.
+local raw_type = type
+local raw_format = string.format
+
 local GCD_SPELL_ID = 29515
 local POWER_ENERGY = 3
 local POWER_COMBO_POINTS = 4
@@ -405,7 +409,7 @@ end
 
 -- Schedules a callback; `interval` makes it a ticker with optional `iterations`.
 local function schedule(delay, callback, interval, iterations)
-    if type(callback) ~= "function" then
+    if raw_type(callback) ~= "function" then
         error("C_Timer: callback must be a function", 3)
     end
     world.timer_seq = world.timer_seq + 1
@@ -885,7 +889,7 @@ local function cast(spell_id, missed)
         report_energy()
     end
     world.cast_count = world.cast_count + 1
-    local guid = string.format("Cast-3-0-0-0-%d-%010d", spell_id, world.cast_count)
+    local guid = raw_format("Cast-3-0-0-0-%d-%010d", spell_id, world.cast_count)
     fire_event("UNIT_SPELLCAST_SUCCEEDED", "player", guid, spell_id)
     if not missed then
         local before = world.combo_points
@@ -1105,6 +1109,27 @@ local function strsplit(delimiters, text, pieces)
     return unpack(parts)
 end
 
+-- type() that reports a secret value's underlying type, as the game does.
+local function secret_aware_type(value)
+    if secret_values[value] ~= nil then
+        return raw_type(secret_values[value])
+    end
+    return raw_type(value)
+end
+
+-- string.format that shows secret arguments as "<secret>". A secret passed to a numeric
+-- conversion such as %d still throws, as a string there does.
+local function secret_aware_format(pattern, ...)
+    local count = select("#", ...)
+    local args = { ... }
+    for index = 1, count do
+        if secret_values[args[index]] ~= nil then
+            args[index] = "<secret>"
+        end
+    end
+    return raw_format(pattern, unpack(args, 1, count))
+end
+
 -- Lua helpers the game adds, plus a print that the bench captures.
 local function install_helpers()
     env.wipe = function(tbl)
@@ -1115,7 +1140,9 @@ local function install_helpers()
     end
     env.tinsert = table.insert
     env.tremove = table.remove
-    env.format = string.format
+    env.type = secret_aware_type
+    env.string.format = secret_aware_format
+    env.format = secret_aware_format
     env.strsplit = strsplit
     env.strtrim = function(text, chars)
         local set = pattern_set(chars or " \t\r\n")

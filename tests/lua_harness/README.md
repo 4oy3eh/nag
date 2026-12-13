@@ -78,6 +78,8 @@ depend on it. Casting does not start combat.
 ## Secret values
 
 A secret is a `newproxy` userdata; the real value stays in a weak table inside the mock.
+The bench's `type` reports the stored value's type, as in game, so `type(s) == "number"` is
+true for secret energy.
 
 | Operation | Result |
 |---|---|
@@ -85,7 +87,8 @@ A secret is a `newproxy` userdata; the real value stays in a weak table inside t
 | `+ - * / % ^`, unary `-` | throws "attempt to perform arithmetic on a secret value" |
 | `#`, `s.x`, `s.x = v`, `s()` | throws (length, index, call) |
 | `math.floor(s)`, `format("%d", s)` | throws (Lua's "number expected") |
-| `tostring(s)`, `s .. "x"`, `print(s)` | work, the display text is `<secret>` |
+| `tostring(s)`, `s .. "x"`, `print(s)`, `format("%s", s)` | work, the display text is `<secret>` (`format` and `string.format` are wrapped; in game the result is probably a secret string) |
+| `type(s)` | the underlying type: `"number"`, `"string"` or `"boolean"` |
 | `if s then` | works, a secret is truthy |
 | `issecretvalue(s)` | `true` |
 | `s == s2` (both secret) | throws |
@@ -143,7 +146,6 @@ it secret here too.
   so calling it errors.
 - Other units (party, focus, nameplates), other power types, cast times, channels, charges,
   item cooldowns, procs that add energy (use `set_energy`), haste.
-- `type(secret)` is `"userdata"` (in game a secret keeps its type).
-  `format("%s", secret)` throws here; call `tostring` first.
+- `getmetatable(secret)` returns `false`, and `rawequal(secret, v)` never throws.
 - Errors stop the operation at the first failing handler. In game the error handler reports
   it and dispatch goes on to the other frames.

@@ -201,6 +201,42 @@ fn secret_values_display_concatenate_and_are_truthy() -> BenchResult<()> {
 }
 
 #[test]
+fn secret_values_keep_their_type_and_format_as_secret() -> BenchResult<()> {
+    let bench = rogue_bench()?;
+    bench.enter_combat()?;
+    bench.cast(SINISTER_STRIKE)?;
+    bench.exec(
+        "e = UnitPower('player', 3)
+        cd = C_Spell.GetSpellCooldown(1752)",
+    )?;
+    assert_eq!(bench.eval::<String>("type(e)")?, "number");
+    assert_eq!(bench.eval::<String>("type(cd.startTime)")?, "number");
+    assert!(bench.eval::<bool>("issecretvalue(e) and type(e) == 'number'")?);
+    assert_eq!(bench.eval::<String>("type({})")?, "table");
+    assert_eq!(bench.eval::<String>("type(nil)")?, "nil");
+    assert_eq!(bench.eval::<String>("format('%s/%s', e, 7)")?, "<secret>/7");
+    assert_eq!(bench.eval::<String>("string.format('%s', e)")?, "<secret>");
+    assert_eq!(bench.eval::<String>("('[%s]'):format(e)")?, "[<secret>]");
+    expect_error(bench.exec("local _ = format('%d', e)"), "number expected");
+    Ok(())
+}
+
+#[test]
+fn secret_aura_fields_keep_their_types() -> BenchResult<()> {
+    let bench = rogue_bench()?;
+    bench.enter_combat()?;
+    bench.set_combo_points(1)?;
+    bench.cast(SLICE_AND_DICE)?;
+    let types: Vec<String> = bench.eval(
+        "local aura = C_UnitAuras.GetAuraDataByIndex('player', 1)
+        return { type(aura.name), type(aura.duration), type(aura.isHelpful) }",
+    )?;
+    assert_eq!(types, vec!["string", "number", "boolean"]);
+    assert!(bench.eval::<bool>("issecretvalue(C_UnitAuras.GetAuraDataByIndex('player', 1).name)")?);
+    Ok(())
+}
+
+#[test]
 fn equality_with_a_plain_value_is_silently_false_the_known_gap() -> BenchResult<()> {
     // Lua 5.1 calls __eq only for two userdata, so this cannot throw in the bench. In game
     // it throws; the API boundary lint covers it.
