@@ -27,6 +27,7 @@ Lua message with its traceback and prints it as is, so a test that returns
 | `set_frame_step(seconds)` | Time between frame ticks, default 1/30 s. |
 | `enter_combat()` / `leave_combat()` | The combat sequence (see "Combat" below). |
 | `set_secrecy(enabled)` | Off: every API returns plain values in combat (restriction events still fire). For proof tests. |
+| `set_power_event_order(PowerEventOrder)` | Whether a cast's energy `UNIT_POWER_FREQUENT` comes `BeforeCast` (default) or `AfterCast` its `UNIT_SPELLCAST_SUCCEEDED`. |
 | `define_spell(&SpellDef)` | A spell the player knows: id, name, energy cost, cooldown, GCD, combo points added, consumes combo points, needs a target, known, and an optional `AuraDef` (unit, duration, seconds per consumed combo point, secret in combat). The aura has the spell's ID and name. |
 | `cast(id)` / `cast_with(id, CastOutcome)` | Casts a spell (see "Casts" below). `Missed` spends energy but changes no combo point and applies no aura. Errors when the cast is impossible (GCD, cooldown, not usable). |
 | `fire(event, args)` | Fires any known event with a payload tuple, e.g. `("UI_ERROR_MESSAGE", (51, "..."))`. |
@@ -68,12 +69,13 @@ Enum numbers come from Blizzard's generated docs (`AddOnRestrictionType`,
 `cast` checks the GCD, the spell's cooldown and `IsSpellUsable`, spends energy, starts the
 cooldown and the 1 s GCD (spell 29515), then fires in this order:
 `UNIT_POWER_FREQUENT(player, ENERGY)` (if it costs energy),
-`UNIT_SPELLCAST_SUCCEEDED(player, castGUID, spellID)`, then for a hit
+`UNIT_SPELLCAST_SUCCEEDED(player, castGUID, spellID)` (with
+`set_power_event_order(PowerEventOrder::AfterCast)` these two swap), then for a hit
 `UNIT_POWER_FREQUENT(player, COMBO_POINTS)` (if they changed) and `UNIT_AURA`, then
 `SPELL_UPDATE_COOLDOWN(spellID)` and `SPELL_UPDATE_USABLE` (if usability changed). A finisher
 consumes all combo points; its aura lasts `duration + duration_per_combo_point * points`.
 This order is the bench's; the game's exact order is not confirmed, so addon code should not
-depend on it. Casting does not start combat.
+depend on it: run cast scenarios under both power event orders. Casting does not start combat.
 
 ## Secret values
 

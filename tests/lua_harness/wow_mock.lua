@@ -111,6 +111,7 @@ local world = {
     next_aura_instance = 1,
     cast_count = 0,
     usable_key = "",
+    power_event_order = "before",
     printed = {},
     timers = {},
     timer_seq = 0,
@@ -885,12 +886,17 @@ local function cast(spell_id, missed)
     end
     world.energy = world.energy - spell.energy_cost
     start_cooldowns(spell)
-    if spell.energy_cost > 0 then
+    local costs_energy = spell.energy_cost > 0
+    local energy_first = world.power_event_order == "before"
+    if costs_energy and energy_first then
         report_energy()
     end
     world.cast_count = world.cast_count + 1
     local guid = raw_format("Cast-3-0-0-0-%d-%010d", spell_id, world.cast_count)
     fire_event("UNIT_SPELLCAST_SUCCEEDED", "player", guid, spell_id)
+    if costs_energy and not energy_first then
+        report_energy()
+    end
     if not missed then
         local before = world.combo_points
         local spent = apply_hit(spell)
@@ -1218,6 +1224,13 @@ end
 function control.set_frame_step(seconds)
     assert(seconds > 0, "frame step must be positive")
     world.frame_step = seconds
+end
+
+-- "before" or "after": whether the energy UNIT_POWER_FREQUENT of a cast comes before or after
+-- its UNIT_SPELLCAST_SUCCEEDED. The game's order is not confirmed.
+function control.set_power_event_order(order)
+    assert(order == "before" or order == "after", "power event order is 'before' or 'after'")
+    world.power_event_order = order
 end
 
 function control.set_secrecy(enabled)

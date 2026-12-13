@@ -6,7 +6,9 @@ mod lua_harness;
 
 use std::path::PathBuf;
 
-use lua_harness::{AuraDef, Bench, BenchResult, CastOutcome, SpellDef, Target, Unit};
+use lua_harness::{
+    AuraDef, Bench, BenchResult, CastOutcome, PowerEventOrder, SpellDef, Target, Unit,
+};
 
 const SINISTER_STRIKE: u32 = 1752;
 const SLICE_AND_DICE: u32 = 5171;
@@ -445,9 +447,10 @@ fn ending_cooldown_fires_cooldown_and_usable_updates() -> BenchResult<()> {
 
 // --- Casts -----------------------------------------------------------------------------
 
-#[test]
-fn cast_spends_energy_adds_combo_points_and_fires_succeeded() -> BenchResult<()> {
+/// Casts Sinister Strike with the given power event order; returns the recorded events.
+fn cast_events(order: PowerEventOrder) -> BenchResult<Vec<String>> {
     let bench = rogue_bench()?;
+    bench.set_power_event_order(order)?;
     record(
         &bench,
         &[
@@ -460,17 +463,31 @@ fn cast_spends_energy_adds_combo_points_and_fires_succeeded() -> BenchResult<()>
     bench.cast(SINISTER_STRIKE)?;
     assert_close(bench.energy()?, 60.0);
     assert_eq!(bench.combo_points()?, 1);
-    let events = recorded(&bench)?;
-    assert_eq!(
-        events,
-        vec![
-            "UNIT_POWER_FREQUENT player ENERGY",
-            "UNIT_SPELLCAST_SUCCEEDED player Cast-3-0-0-0-1752-0000000001 1752",
-            "UNIT_POWER_FREQUENT player COMBO_POINTS",
-            "SPELL_UPDATE_COOLDOWN 1752",
-            "SPELL_UPDATE_USABLE",
-        ]
-    );
+    recorded(&bench)
+}
+
+const ENERGY_EVENT: &str = "UNIT_POWER_FREQUENT player ENERGY";
+const SUCCEEDED_EVENT: &str = "UNIT_SPELLCAST_SUCCEEDED player Cast-3-0-0-0-1752-0000000001 1752";
+const AFTER_CAST_EVENTS: [&str; 3] = [
+    "UNIT_POWER_FREQUENT player COMBO_POINTS",
+    "SPELL_UPDATE_COOLDOWN 1752",
+    "SPELL_UPDATE_USABLE",
+];
+
+#[test]
+fn cast_fires_energy_event_before_succeeded_by_default() -> BenchResult<()> {
+    let mut expected = vec![ENERGY_EVENT, SUCCEEDED_EVENT];
+    expected.extend(AFTER_CAST_EVENTS);
+    assert_eq!(cast_events(PowerEventOrder::default())?, expected);
+    assert_eq!(cast_events(PowerEventOrder::BeforeCast)?, expected);
+    Ok(())
+}
+
+#[test]
+fn cast_can_fire_energy_event_after_succeeded() -> BenchResult<()> {
+    let mut expected = vec![SUCCEEDED_EVENT, ENERGY_EVENT];
+    expected.extend(AFTER_CAST_EVENTS);
+    assert_eq!(cast_events(PowerEventOrder::AfterCast)?, expected);
     Ok(())
 }
 

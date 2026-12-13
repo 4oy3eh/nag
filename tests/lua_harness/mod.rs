@@ -92,6 +92,18 @@ pub enum CastOutcome {
     Missed,
 }
 
+/// Where a cast's energy `UNIT_POWER_FREQUENT` comes relative to its
+/// `UNIT_SPELLCAST_SUCCEEDED`. The game's order is not confirmed, so scenarios that depend on
+/// casts should pass under both.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum PowerEventOrder {
+    /// The energy event comes first (the default).
+    #[default]
+    BeforeCast,
+    /// The energy event comes right after `UNIT_SPELLCAST_SUCCEEDED`.
+    AfterCast,
+}
+
 /// The aura a spell applies when its cast hits.
 #[derive(Clone, Debug, PartialEq)]
 pub struct AuraDef {
@@ -276,6 +288,15 @@ impl Bench {
     /// Sets the time between frame ticks (default 1/30 s).
     pub fn set_frame_step(&self, seconds: f64) -> BenchResult<()> {
         self.control("set_frame_step", seconds)
+    }
+
+    /// Sets where a cast's energy event comes relative to `UNIT_SPELLCAST_SUCCEEDED`.
+    pub fn set_power_event_order(&self, order: PowerEventOrder) -> BenchResult<()> {
+        let order = match order {
+            PowerEventOrder::BeforeCast => "before",
+            PowerEventOrder::AfterCast => "after",
+        };
+        self.control("set_power_event_order", order)
     }
 
     /// Turns secret values on or off. Off, every API returns plain values in combat; the
