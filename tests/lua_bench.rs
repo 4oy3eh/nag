@@ -989,8 +989,21 @@ fn guarded_fixture_runs_cleanly_through_a_fight() -> BenchResult<()> {
     let private = bench.addon_table("GuardedEnergy")?;
     let readings: i64 = private.get("readings")?;
     let hidden: i64 = private.get("hidden")?;
+    let below: i64 = private.get("below")?;
+    let at_or_above: i64 = private.get("at_or_above")?;
     assert!(hidden > 0, "energy was secret in combat");
-    assert!(readings > hidden, "energy was readable out of combat");
+    // The plain branch compared: 20..30 before the fight, 40+ after it.
+    assert!(
+        below > 0 && at_or_above > 0,
+        "below {below}, at or above {at_or_above}"
+    );
+    assert_eq!(
+        readings,
+        hidden + below + at_or_above,
+        "every reading took a branch"
+    );
+    // The fight ends out of combat at 50.33 energy: the last decision is "ready".
+    assert_eq!(private.get::<i64>("last_plain")?, 50);
     assert!(private.get::<bool>("ready")?);
     Ok(())
 }
