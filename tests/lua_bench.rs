@@ -220,6 +220,8 @@ fn energy_is_plain_out_of_combat_and_secret_in_combat() -> BenchResult<()> {
     assert_eq!(bench.eval::<i64>("UnitPower('player', 3)")?, 100);
     assert_eq!(bench.eval::<i64>("UnitPower('player')")?, 100);
     assert_eq!(bench.eval::<(f64, f64)>("GetPowerRegen()")?, (10.0, 10.0));
+    assert_eq!(bench.eval::<i64>("UnitPowerMax('player', 3)")?, 100);
+    assert_eq!(bench.eval::<i64>("UnitHealthMax('target')")?, 100_000);
     assert!(!bench.eval::<bool>("C_Secrets.ShouldCooldownsBeSecret()")?);
     bench.enter_combat()?;
     assert!(bench.eval::<bool>("issecretvalue(UnitPower('player', 3))")?);
@@ -228,7 +230,9 @@ fn energy_is_plain_out_of_combat_and_secret_in_combat() -> BenchResult<()> {
     assert!(bench.eval::<bool>("issecretvalue(UnitHealth('target'))")?);
     assert_eq!(bench.eval::<i64>("UnitPower('player', 4)")?, 2);
     assert_eq!(bench.eval::<i64>("GetComboPoints('player', 'target')")?, 2);
-    assert_eq!(bench.eval::<i64>("UnitPowerMax('player', 3)")?, 100);
+    assert!(bench.eval::<bool>("issecretvalue(UnitPowerMax('player', 3))")?);
+    assert!(bench.eval::<bool>("issecretvalue(UnitHealthMax('target'))")?);
+    assert_eq!(bench.eval::<i64>("UnitPowerMax('player', 4)")?, 5);
     assert_eq!(bench.eval::<i64>("C_Secrets.GetPowerTypeSecrecy(3)")?, 2);
     assert_eq!(bench.eval::<i64>("C_Secrets.GetPowerTypeSecrecy(4)")?, 0);
     bench.leave_combat()?;

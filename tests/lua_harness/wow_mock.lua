@@ -930,7 +930,7 @@ local function install_unit_api()
     end
     env.UnitHealthMax = function(unit)
         local _, max_health = unit_health(unit)
-        return max_health
+        return hide(max_health)
     end
     env.UnitPower = function(unit, power_type)
         if unit ~= "player" then
@@ -946,7 +946,7 @@ local function install_unit_api()
             return 0
         end
         if power_type == nil or power_type == POWER_ENERGY then
-            return world.max_energy
+            return hide(world.max_energy)
         end
         return power_type == POWER_COMBO_POINTS and world.max_combo_points or 0
     end

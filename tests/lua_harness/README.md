@@ -98,16 +98,21 @@ API-boundary lint (`nag lint`, see `docs/PLAN.md` section 6) covers it: only fil
 `==`.
 
 Secret under the combat restriction (unless `set_secrecy(false)`):
-`UnitPower("player", 3)` and `UnitPower("player")`, both returns of `GetPowerRegen()`,
-`UnitHealth(unit)`, `C_Spell.GetSpellCooldown(id)` fields `startTime`, `duration`, `modRate`,
+`UnitPower("player", 3)` and `UnitPower("player")`, `UnitPowerMax("player", 3)`, both returns
+of `GetPowerRegen()`, `UnitHealth(unit)`, `UnitHealthMax(unit)`, `C_Spell.GetSpellCooldown(id)` fields `startTime`, `duration`, `modRate`,
 every field of aura data from `C_UnitAuras.GetAuraDataByIndex`, and aura instance IDs in
 `UNIT_AURA` payloads. `GetPlayerAuraBySpellID` and `GetAuraDataBySpellName` return `nil` while
 the aura is secret. An `AuraDef` with `secret: false` stays readable.
 
-Plain in combat: combo points (`GetComboPoints`, `UnitPower("player", 4)`), `UnitPowerMax`,
-`UnitHealthMax`, `C_Spell.IsSpellUsable`, `GetSpellPowerCost`, `GetSpellInfo`, the cooldown
+Plain in combat: combo points (`GetComboPoints`, `UnitPower("player", 4)`,
+`UnitPowerMax("player", 4)`), `C_Spell.IsSpellUsable`, `GetSpellPowerCost`, `GetSpellInfo`, the cooldown
 flags `isActive`, `isEnabled`, `isOnGCD`, the `UNIT_SPELLCAST_SUCCEEDED` payload,
 `C_Secrets.*`, `InCombatLockdown`, `C_RestrictedActions.*`.
+
+`GetComboPoints` stays plain on purpose: the Blizzard docs flag it
+`SecretWhenUnitPowerRestricted` (and `nag lint` lists it), but Forever addons such as
+ForeverAuras and FreeAuras read combo points in combat. If that ever changes in game, make
+it secret here too.
 
 ## What the mock covers
 
