@@ -193,7 +193,7 @@ Nag/
 |---|---|---|---|---|
 | 0 | Харнес | git, mise, hk, `.claude/`, README, CHANGELOG | `mise run check` зелёный на пустом крейте | влит (#1) |
 | 1 | Парсер SIML | AST + `nag explain` | тесты на `rotations/rogue/subtlety_death_mark.siml` | #2, в `main` — #3 |
-| 2 | Lua-стенд | mlua, подставной API, `SECRET`, `nag lint` (граница API) | ломающие тесты падают | готово |
+| 2 | Lua-стенд | mlua, подставной API, `SECRET`, `nag lint` (граница API) | ломающие тесты падают | PR #4 |
 | 3 | Энергия и состояние | `Energy.lua`, `State.lua` | сценарии: реген, пороги, промахи, `/reload` |  |
 | 4 | Генератор ротации | `Rotation_SubtletyDeathMark.lua` | сценарии: состояние → ожидаемый скилл |  |
 | 5 | Показ, настройки, спек | `Display.lua`, `Options.lua`, `Talents.lua` | стенд + ручной осмотр |  |
