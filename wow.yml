@@ -1,0 +1,58 @@
+# selene standard library for WoW Forever addon code: Lua 5.1 plus the game
+# globals the addon uses. Add a global here when the code starts using it.
+---
+base: lua51
+name: wow
+globals:
+  # Secret values and restriction predicates
+  issecretvalue: { any: true }
+  C_Secrets: { any: true }
+  # Namespaced APIs
+  C_Item: { any: true }
+  C_Spell: { any: true }
+  C_SpellBook: { any: true }
+  C_Timer: { any: true }
+  C_UnitAuras: { any: true }
+  Enum: { any: true }
+  # Legacy globals that may or may not exist on the client
+  BOOKTYPE_SPELL: { any: true }
+  INVSLOT_MAINHAND: { any: true }
+  GetComboPoints: { any: true }
+  GetItemInfoInstant: { any: true }
+  GetNumSpellTabs: { any: true }
+  GetNumTalentTabs: { any: true }
+  GetNumTalents: { any: true }
+  GetSpellBookItemInfo: { any: true }
+  GetSpellBookItemName: { any: true }
+  GetSpellCooldown: { any: true }
+  GetSpellTabInfo: { any: true }
+  GetTalentInfo: { any: true }
+  IsPlayerSpell: { any: true }
+  IsSpellKnown: { any: true }
+  IsUsableSpell: { any: true }
+  UnitAura: { any: true }
+  WeakAuras: { any: true }
+  # Core game functions
+  CreateFrame: { any: true }
+  GetBuildInfo: { any: true }
+  GetInventoryItemID: { any: true }
+  GetLocale: { any: true }
+  GetTime: { any: true }
+  InCombatLockdown: { any: true }
+  UnitClass: { any: true }
+  UnitExists: { any: true }
+  UnitHealth: { any: true }
+  UnitHealthMax: { any: true }
+  UnitLevel: { any: true }
+  UnitPower: { any: true }
+  UnitPowerMax: { any: true }
+  # String and table helpers the game adds to Lua
+  strtrim: { any: true }
+  wipe: { any: true }
+  # Writable globals: slash commands and saved variables
+  SlashCmdList:
+    property: new-fields
+  SLASH_NAGPROBE1:
+    property: full-write
+  NagProbeDB:
+    property: full-write

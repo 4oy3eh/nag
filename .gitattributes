@@ -1,0 +1,2 @@
+# Keep LF everywhere: rustfmt and stylua write LF, and the WoW client reads either.
+* text=auto eol=lf

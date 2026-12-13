@@ -1,0 +1,38 @@
+# Pinned toolchain and the quality-gate tasks.
+#
+#   mise install         fetch the pinned tools
+#   hk install --mise    install the git hooks (hk.pkl)
+#   mise run check       the gate: must pass before every commit and PR
+
+[tools]
+rust = { version = "1.100.1", components = "rustfmt,clippy" }
+# Lua formatter and linter for the addon sources.
+stylua = "2.6.0"
+"aqua:Kampfkarren/selene" = "0.33.0"
+hk = "2.16.0"
+# hk evaluates hk.pkl with the pkl CLI.
+pkl = "0.33.1"
+
+[tasks.fmt]
+description = "Format Rust and Lua sources"
+run = ["cargo fmt", "stylua ."]
+
+[tasks.fmt-check]
+description = "Check formatting without changing files"
+run = ["cargo fmt --check", "stylua --check ."]
+
+[tasks.lint]
+description = "Lint Rust (clippy, warnings are errors) and Lua (selene)"
+run = ["cargo clippy --all-targets -- -D warnings", "selene ."]
+
+[tasks.test]
+description = "Run the Rust test suite (parser, generator, Lua scenarios)"
+run = "cargo test"
+
+[tasks.build]
+description = "Build the addon into dist/Nag"
+run = "cargo run --release -- build"
+
+[tasks.check]
+description = "The quality gate: formatting, lints and tests"
+depends = ["fmt-check", "lint", "test"]
