@@ -1,0 +1,5 @@
+## Interface: 16001
+## Title: UnguardedEnergy
+## Notes: Bench fixture: compares energy without a guard (throws in combat).
+
+UnguardedEnergy.lua

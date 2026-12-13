@@ -1,0 +1,5 @@
+## Interface: 16001
+## Title: GuardedEnergy
+## Notes: Bench fixture: reads energy behind an issecretvalue guard.
+
+GuardedEnergy.lua
