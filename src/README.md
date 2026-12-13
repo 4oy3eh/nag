@@ -2,7 +2,9 @@
 
 The `nag` build tool.
 
-| File | Purpose |
+| Path | Purpose |
 |---|---|
-| `lib.rs` | Library root. The SIML parser, Lua generator and addon builder are added here stage by stage (see `docs/PLAN.md`). |
-| `main.rs` | Command-line entry point. No commands yet. |
+| `main.rs` | Command line: `nag explain <rotation.siml>` prints a rotation as readable text. |
+| `lib.rs` | Library root. |
+| `siml/` | WoWSims SIML parser and syntax tree (see its README). |
+| `explain.rs` | `explain(&Document) -> String`: options, variables, prepull, priority and groups in plain words, with only the parentheses the precedence needs. |
